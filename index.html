@@ -1887,15 +1887,17 @@
                   <i class="fa-solid fa-pen"></i> ${t("editMemory")}
                 </button>`
               : ""}
-            <button
-              class="delete-button"
-              type="button"
-              data-memory-id="${escapeHtml(memory.id)}"
-              data-image-path="${escapeHtml(memory.image_url || "")}" 
-            >
-              <i class="fa-solid fa-trash"></i>
-              ${t("delete")}
-            </button>
+            ${isOwnMemory
+              ? `<button
+                  class="delete-button"
+                  type="button"
+                  data-memory-id="${escapeHtml(memory.id)}"
+                  data-image-path="${escapeHtml(memory.image_url || "")}"
+                >
+                  <i class="fa-solid fa-trash"></i>
+                  ${t("delete")}
+                </button>`
+              : ""}
           </div>
         `;
 
@@ -1903,7 +1905,7 @@
 
         article
           .querySelector(".delete-button")
-          .addEventListener("click", () => deleteMemory(memory));
+          ?.addEventListener("click", () => deleteMemory(memory));
 
         article.querySelector(".edit-memory-button")?.addEventListener(
           "click",
@@ -1947,6 +1949,11 @@
     }
 
     async function deleteMemory(memory) {
+      const isOwnMemory = memory.author_id === currentUserId ||
+        (!memory.author_id && memory.author_name === currentUserName);
+
+      if (!isOwnMemory) return;
+
       memoryToDelete = memory;
       deleteModal.hidden = false;
       document.getElementById("cancelDelete").focus();
@@ -1958,8 +1965,12 @@
     }
 
     async function removeMemory(memory) {
+      const isOwnMemory = memory.author_id === currentUserId ||
+        (!memory.author_id && memory.author_name === currentUserName);
 
       saveError.textContent = "";
+
+      if (!isOwnMemory) return;
 
       const storedFilePath = memory.file_url || memory.image_url;
 
@@ -1974,10 +1985,16 @@
         }
       }
 
-      const { error } = await supabaseClient
+      let deleteQuery = supabaseClient
         .from("memories")
         .delete()
         .eq("id", memory.id);
+
+      deleteQuery = memory.author_id
+        ? deleteQuery.eq("author_id", currentUserId)
+        : deleteQuery.eq("author_name", currentUserName);
+
+      const { error } = await deleteQuery;
 
       if (error) {
         saveError.textContent = t("deleteError");
